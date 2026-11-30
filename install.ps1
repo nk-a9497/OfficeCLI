@@ -109,13 +109,26 @@ if (Fetch-WithFallback "$mirrorAssetBase/$asset" "$githubAssetBase/$asset" $temp
     } else {
         Write-Host "Checksum file not available, skipping verification."
     }
-    $output = & $tempFile --version 2>&1
-    if ($LASTEXITCODE -eq 0) {
-        $source = $tempFile
-        Write-Host "Download verified."
-    } else {
-        Write-Host "Downloaded file is not a valid OfficeCLI binary."
-        Remove-Item -Force $tempFile -ErrorAction SilentlyContinue
+    # --version does not load the Open XML stack, so it cannot detect a
+    # single-file publish with a trimmed/missing System.Private.Xml assembly.
+    # Exercise a real DOCX round-trip before replacing a working installation.
+    $probeDir = Join-Path $env:TEMP ("officecli-install-probe-" + [System.Guid]::NewGuid().ToString('N'))
+    $probeDoc = Join-Path $probeDir 'probe.docx'
+    try {
+        New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+        $output = & $tempFile create $probeDoc 2>&1
+        if ($LASTEXITCODE -eq 0) { $output += & $tempFile add $probeDoc /body --type paragraph --prop 'text=installer probe' 2>&1 }
+        if ($LASTEXITCODE -eq 0) { $output += & $tempFile get $probeDoc '/body/p[1]' 2>&1 }
+        if ($LASTEXITCODE -eq 0) {
+            $source = $tempFile
+            Write-Host "Download verified with a DOCX round-trip."
+        } else {
+            Write-Host "Downloaded file cannot process DOCX files:"
+            $output | ForEach-Object { Write-Host "  $_" }
+            Remove-Item -Force $tempFile -ErrorAction SilentlyContinue
+        }
+    } finally {
+        Remove-Item -LiteralPath $probeDir -Recurse -Force -ErrorAction SilentlyContinue
     }
 } else {
     Write-Host "Download failed."
@@ -127,11 +140,19 @@ if (-not $source) {
     $candidates = @(".\$asset", ".\$binary", ".\bin\$asset", ".\bin\$binary", ".\bin\release\$asset", ".\bin\release\$binary")
     foreach ($candidate in $candidates) {
         if (Test-Path $candidate) {
-            $output = & $candidate --version 2>&1
-            if ($LASTEXITCODE -eq 0) {
-                $source = $candidate
-                Write-Host "Found valid binary at $candidate"
-                break
+            $probeDir = Join-Path $env:TEMP ("officecli-install-probe-" + [System.Guid]::NewGuid().ToString('N'))
+            $probeDoc = Join-Path $probeDir 'probe.docx'
+            try {
+                New-Item -ItemType Directory -Force -Path $probeDir | Out-Null
+                $output = & $candidate create $probeDoc 2>&1
+                if ($LASTEXITCODE -eq 0) { $output += & $candidate get $probeDoc /body 2>&1 }
+                if ($LASTEXITCODE -eq 0) {
+                    $source = $candidate
+                    Write-Host "Found valid binary at $candidate"
+                    break
+                }
+            } finally {
+                Remove-Item -LiteralPath $probeDir -Recurse -Force -ErrorAction SilentlyContinue
             }
         }
     }

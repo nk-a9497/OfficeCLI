@@ -167,6 +167,11 @@ jobs:
           if [ "$RUNNER_OS" == "Windows" ]; then
             test -f "$LOCALAPPDATA/OfficeCLI/officecli.exe" || { echo "FAIL: officecli.exe not found in %LOCALAPPDATA%\\OfficeCLI"; exit 1; }
             "$LOCALAPPDATA/OfficeCLI/officecli.exe" --version
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" create installed-smoke.docx
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" add installed-smoke.docx /body --type paragraph --prop text="installed XML smoke"
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" get installed-smoke.docx '/body/p[1]' | grep -q "installed XML smoke"
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" close installed-smoke.docx
+            rm -f installed-smoke.docx
           else
             test -f "$HOME/.local/bin/officecli" || { echo "FAIL: officecli not found in ~/.local/bin"; exit 1; }
             "$HOME/.local/bin/officecli" --version
@@ -192,6 +197,11 @@ jobs:
             pwsh -NoProfile -ExecutionPolicy Bypass -File ./install.ps1
             test -f "$LOCALAPPDATA/OfficeCLI/officecli.exe" || { echo "FAIL: officecli.exe not installed"; exit 1; }
             "$LOCALAPPDATA/OfficeCLI/officecli.exe" --version
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" create script-installed-smoke.docx
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" add script-installed-smoke.docx /body --type paragraph --prop text="script installer XML smoke"
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" get script-installed-smoke.docx '/body/p[1]' | grep -q "script installer XML smoke"
+            "$LOCALAPPDATA/OfficeCLI/officecli.exe" close script-installed-smoke.docx
+            rm -f script-installed-smoke.docx
           else
             bash install.sh
             test -f "$HOME/.local/bin/officecli" || { echo "FAIL: officecli not installed at ~/.local/bin"; exit 1; }
